@@ -1,0 +1,10 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-26
+  Features:
+    - Merged chests and adjustable inserters, until now in Duo Stars, are here, each with its checkbox. Existing saves keep them. Requires Duo Stars 0.18.0.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-26
+  Features:
+    - Walk between buildings: pipes, chests, machines, solar panels and trees let you through. Walls and gates still block.

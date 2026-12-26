@@ -1,0 +1,16 @@
+# Prototype dumps written by tools/test-load.ps1
+.test/
+
+# Built mod zips
+dist/
+
+# Mockups and plans (not versioned)
+tmp/
+
+.vscode/
+__pycache__/
+Thumbs.db
+
+# Personal notes for Claude (private links)
+CLAUDE.local.md
+.claude/
