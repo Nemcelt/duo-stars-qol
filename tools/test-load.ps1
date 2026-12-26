@@ -24,7 +24,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$startupOptions = @("duo-stars-qol-walk-between", "duo-stars-qol-merge-chests", "duo-stars-qol-adjustable-inserters", "duo-stars-qol-repair-turret")
+$startupOptions = @("duo-stars-qol-walk-between", "duo-stars-qol-merge-chests", "duo-stars-qol-adjustable-inserters", "duo-stars-qol-repair-turret", "duo-stars-qol-inventory-repair", "duo-stars-qol-depleted-drills")
 
 $repo = Split-Path -Parent $PSScriptRoot
 $projects = Split-Path -Parent $repo

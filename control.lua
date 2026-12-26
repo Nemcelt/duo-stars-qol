@@ -2,6 +2,8 @@ local events = require("__duo-stars__.lib.events")
 local adjustable_inserter = require("scripts.adjustable-inserter")
 local merge_chests = require("scripts.merge-chests")
 local repair_turret = require("scripts.repair-turret")
+local inventory_repair = require("scripts.inventory-repair")
+local depleted_drills = require("scripts.depleted-drills")
 
 local function on(option) return settings.startup["duo-stars-qol-" .. option].value end
 
@@ -13,6 +15,9 @@ else
   -- The option was just turned off: a panel left open in the save goes away.
   table.insert(modules, {on_configuration_changed = adjustable_inserter.close_all})
 end
+-- The mod Inventory Repair does the same: it keeps the work.
+if on("inventory-repair") and not script.active_mods["inventory-repair"] then table.insert(modules, inventory_repair) end
+if on("depleted-drills") then table.insert(modules, depleted_drills) end
 events.register(modules)
 
 -- For other mods and for tools/selftest.
@@ -32,5 +37,10 @@ remote.add_interface("duo-stars-qol", {
     return table_size(storage.repair_turrets or {})
   end,
   repair_out_of_packs = function() return repair_turret.out_of_packs() end,
+  --- One repair pass on the main inventory of a character or player: nil when
+  --- nothing is left to do, "working" or "repaired".
+  inventory_repair_pass = function(owner) return inventory_repair.pass(owner.get_main_inventory()) end,
+  --- Marks a mining drill for deconstruction if it has nothing left to do.
+  check_drill = function(drill) return depleted_drills.check(drill) end,
   repair_alert = function(player, turret) repair_turret.alert(player, turret) end,
 })

@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-26
+  Features:
+    - Damaged items in your inventory are repaired little by little with the repair packs you carry.
+    - Mining drills with nothing left to mine are marked for deconstruction.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-12-26
   Features:

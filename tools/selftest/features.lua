@@ -183,4 +183,98 @@ function checks.alert_late(report, test)
   report(#out_of_packs(test) == 0, "a network just emptied has its 30 seconds too")
 end
 
+-- Inventory repair (scripts/inventory-repair.lua), on a character's inventory.
+function checks.inventory(surface, report)
+  local character = surface.create_entity{name = "character", position = {60, 80}, force = "player"}
+  local inventory = character.get_main_inventory()
+  local function passes()
+    local count = 0
+    while count < 500 and remote.call("duo-stars-qol", "inventory_repair_pass", character) do count = count + 1 end
+    return count
+  end
+  local function durability()
+    local sum = 0
+    for i = 1, #inventory do
+      local stack = inventory[i]
+      if stack.valid_for_read and stack.name == "repair-pack" then sum = sum + (stack.count - 1) * 300 + stack.durability end
+    end
+    return sum
+  end
+  inventory.insert{name = "gun-turret", count = 3, health = 0.5}
+  report(passes() == 0, "nothing is repaired without a repair pack")
+  inventory.insert{name = "repair-pack", count = 5}
+  local before, count = durability(), passes()
+  local turrets = inventory.find_item_stack("gun-turret")
+  local health = 1.5 * prototypes.entity["gun-turret"].get_max_health()
+  -- as by hand: 2 health per tick (60 a pass), 1 durability for 2 health
+  report(turrets.health == 1 and turrets.count == 3 and count == math.ceil(health / 60) and math.abs(before - durability() - health / 2) < 0.1, "three damaged turrets are whole again (" .. count .. " passes, "
+    .. string.format("%.0f durability for %.0f health)", before - durability(), health))
+  inventory.clear()
+  inventory.insert{name = "gun-turret", count = 1, health = 0.5, quality = "legendary"}
+  inventory.insert{name = "repair-pack", count = 20}
+  before = durability()
+  passes()
+  local used = before - durability()
+  health = prototypes.entity["gun-turret"].get_max_health("legendary") / 2
+  report(health > 200 and math.abs(used - health / 2) < 0.1, string.format("a legendary turret costs its own health (%.0f durability for %.0f health)", used, health))
+  inventory.clear()
+  inventory.insert{name = "iron-plate", count = 100}
+  inventory.insert{name = "repair-pack", count = 1}
+  report(passes() == 0 and durability() == 300, "no pack is used when nothing is damaged")
+  character.destroy()
+end
+
+-- Depleted drills (scripts/depleted-drills.lua): each drill mines a few ores.
+function checks.drills_build(report, test)
+  local surface = game.create_surface("duo-stars-qol-drills", {width = 400, height = 200})
+  surface.generate_with_lab_tiles = true
+  surface.request_to_generate_chunks({0, 0}, 5)
+  surface.force_generate_chunk_requests()
+  local force = game.forces.player
+  local function place(name, position, more)
+    local def = {name = name, position = position, force = force, raise_built = true}
+    for key, value in pairs(more or {}) do def[key] = value end
+    return surface.create_entity(def)
+  end
+  local function drill(x, ore, amount, name)
+    place("electric-energy-interface", {x, 7})
+    place("substation", {x + 2, 7})
+    surface.create_entity{name = ore, position = {x + 0.5, 0.5}, amount = amount}
+    place("steel-chest", {x + 0.5, -1.5})
+    return place(name or "electric-mining-drill", {x + 0.5, 0.5})
+  end
+  test.drills = {}
+  test.drills.plain = drill(-120, "iron-ore", 2)
+  test.drills.more = drill(-80, "iron-ore", 2)
+  surface.create_entity{name = "copper-ore", position = {-78.5, 1.5}, amount = 5000}
+  test.drills.wired = drill(-40, "iron-ore", 2)
+  local lamp = place("small-lamp", {-36.5, 3.5})
+  local red = defines.wire_connector_id.circuit_red
+  test.drills.wired.get_wire_connector(red, true).connect_to(lamp.get_wire_connector(red, true))
+  test.drills.fluid = drill(0, "uranium-ore", 2)
+  for _, x in pairs({-1.5, 2.5}) do place("pipe", {x, 0.5}).insert_fluid{name = "sulfuric-acid", amount = 100} end
+  test.drills.oil = drill(40, "crude-oil", 300000, "pumpjack")
+  local built = 0
+  for _ in pairs(test.drills) do built = built + 1 end
+  local neighbours = 0
+  for _, list in pairs(test.drills.fluid.fluidbox_neighbours) do neighbours = neighbours + #list end
+  report(built == 5 and neighbours == 2, "five drills are built, one with acid passing through (" .. built .. ", " .. neighbours .. " pipes)")
+end
+
+function checks.drills_after(report, test, on)
+  local left, marked = {}, {}
+  for name, drill in pairs(test.drills) do
+    local ores = 0
+    for _, ore in pairs(drill.surface.find_entities_filtered{area = drill.mining_area, type = "resource"}) do ores = ores + ore.amount end
+    left[name], marked[name] = ores, drill.to_be_deconstructed()
+  end
+  report(left.plain == 0 and left.wired == 0 and left.fluid == 0 and left.more > 0,
+    string.format("the drills emptied their ore (%d, %d, %d; %d left in the mixed one)", left.plain, left.wired, left.fluid, left.more))
+  report(marked.plain == on, "a depleted drill is " .. (on and "marked for deconstruction" or "left alone with the option off"))
+  report(not marked.more, "a drill with another ore left is not marked")
+  report(not marked.wired, "a drill wired to a circuit is not marked")
+  report(not marked.fluid, "a drill that passes acid on is not marked")
+  report(not marked.oil and not remote.call("duo-stars-qol", "check_drill", test.drills.oil), "a pumpjack on endless oil is not marked")
+end
+
 return checks

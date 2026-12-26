@@ -14,3 +14,6 @@ The code of this mod is under the MIT licence (see [LICENSE](LICENSE)).
   It covers merging the largest rectangles first, splitting with shift,
   moving items, the red bar and circuit wires. The code and the graphics are
   Duo Stars' own.
+- **Inventory repair** (`scripts/inventory-repair.lua`): after
+  [Inventory Repair](https://mods.factorio.com/mod/inventory-repair) by
+  calcwizard (MIT). The code was written for this mod.
