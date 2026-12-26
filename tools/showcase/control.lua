@@ -80,27 +80,6 @@ local function scene_repair(surface)
   shot("repair.png", {x = c.x, y = c.y - 0.5}, 2)
 end
 
--- Three drills: the one in the middle has nothing left.
-local function scene_drills(surface)
-  local c = {x = -600, y = -300}
-  ground(surface, c, 60, 40, "dirt-1")
-  local place = placer(surface, c)
-  place("electric-energy-interface", 0, 14)
-  for _, x in pairs({-7, 7}) do
-    for dx = -3, 3 do for dy = -3, 3 do
-      surface.create_entity{name = "iron-ore", position = {c.x + x + dx + 0.5, c.y + dy + 0.5}, amount = 3000}
-    end end
-  end
-  surface.create_entity{name = "iron-ore", position = {c.x + 0.5, c.y + 0.5}, amount = 1}
-  for _, x in pairs({-6.5, 0.5, 7.5}) do
-    place("electric-mining-drill", x, 0.5, {direction = defines.direction.south})
-    place("medium-electric-pole", x + 2, 2.5)
-  end
-  for x = -13, 13 do place("transport-belt", x + 0.5, 2.5, {direction = defines.direction.east}) end
-  place("substation", 0, 9)
-  shot("drills.png", c, 2.6)
-end
-
 -- The panel of the adjustable inserters, with the game's own window.
 local function scene_inserter(surface)
   local c = {x = -600, y = -200}
@@ -121,7 +100,7 @@ script.on_init(function()
   game.forces.enemy.set_cease_fire("player", true)
   local surface = game.surfaces.nauvis
   surface.peaceful_mode = true
-  for name, scene in pairs({chests = scene_chests, walk = scene_walk, ["repair"] = scene_repair, drills = scene_drills, inserter = scene_inserter}) do
+  for name, scene in pairs({chests = scene_chests, walk = scene_walk, ["repair"] = scene_repair, inserter = scene_inserter}) do
     local ok, err = pcall(scene, surface)
     if not ok then log("showcase scene " .. name .. " failed: " .. tostring(err)) end
   end

@@ -48,7 +48,7 @@ def banner():
     img.alpha_composite(shade)
     text(img, (62, 78), "DUO STARS", 60, fill=(243, 217, 168))
     text(img, (60, 146), "QUALITY OF LIFE", 104)
-    text(img, (64, 268), "Six comfort features, one checkbox each", 38, fill=(243, 217, 168))
+    text(img, (64, 268), "Five comfort features, one checkbox each", 38, fill=(243, 217, 168))
     save(img, "banner.jpg")
 
 
@@ -79,7 +79,6 @@ def main():
     # our panel only: the rest shows the name of the player
     save(crop("inserter.png", (1278, 128, 1515, 848), 360), "inserters.jpg")
     save(crop("repair.png", (60, 190, 1860, 930)), "repair.jpg")
-    save(crop("drills.png", (60, 200, 1860, 930)), "drills.jpg")
     thumbnail()
 
 

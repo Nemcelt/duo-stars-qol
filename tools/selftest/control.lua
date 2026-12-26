@@ -91,7 +91,7 @@ local function build()
   for name, run in pairs({options = option_checks,
       merge = function(r) checks.merge(surface, r) end, inserter = function(r) checks.inserter(surface, r, test) end,
       repair = function(r) checks.repair_build(r, test) end,
-      inventory = function(r) checks.inventory(surface, r) end, drills = function(r) checks.drills_build(r, test) end}) do
+      inventory = function(r) checks.inventory(surface, r) end}) do
     local ok, problem = pcall(run, report)
     report(ok, "the " .. name .. " checks run" .. (ok and "" or (": " .. tostring(problem))))
   end
@@ -131,7 +131,6 @@ local function late_report()
   local function check(ok, text) table.insert(lines, (ok and "OK   " or "FAIL ") .. text) end
   checks.repair_after(check, storage.test)
   checks.alert_late(check, storage.test)
-  checks.drills_after(check, storage.test, option("depleted-drills"))
   helpers.write_file(REPORT, table.concat(lines, "\n") .. "\n")
 end
 

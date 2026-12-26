@@ -2,7 +2,7 @@
 
 **Requires [Duo Stars](https://mods.factorio.com/mod/duo-stars)**: this is an optional add-on, it does not run on its own.
 
-Six comfort features for Duo Stars. **Each one has its own checkbox** in the mod settings: keep only what you like.
+Five comfort features for Duo Stars. **Each one has its own checkbox** in the mod settings: keep only what you like.
 
 > **Already playing Duo Stars?** Merged chests, adjustable inserters and repair turrets were part of Duo Stars up to 0.17.2, and are now here. **Install this mod before you load your save with Duo Stars 0.18.0 or later**, and everything stays in place. Without it, merged chests disappear with their content, repair turrets disappear, and inserters go back to their normal tiles. Keep a backup of your save.
 
@@ -36,17 +36,11 @@ A small tower that repairs the damaged buildings around it with repair packs, in
 
 Damaged buildings, turrets and vehicles you carry are repaired little by little with the repair packs you carry, at the speed and cost of repairing by hand.
 
-## Depleted drills
-
-![The drill in the middle has nothing left to mine](https://raw.githubusercontent.com/Nemcelt/duo-stars-qol/main/docs/portal/images/drills.jpg)
-
-A mining drill with nothing left to mine is marked for deconstruction, so that your robots remove it. Drills that pass a fluid on to others, or that are wired to a circuit, stay.
-
 ---
 
 ## Settings
 
-Six checkboxes, all ticked at first, in **Settings > Mod settings > Startup**. Changing one restarts the game, but works on a save in progress. Unticking a feature never removes what is already built.
+Five checkboxes, all ticked at first, in **Settings > Mod settings > Startup**. Changing one restarts the game, but works on a save in progress. Unticking a feature never removes what is already built.
 
 ## Compatibility
 
