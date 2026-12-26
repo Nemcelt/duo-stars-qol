@@ -7,8 +7,8 @@ Optional add-on of Duo Stars (`..\duo-stars`, its own repository), Factorio 2.1.
 - The mod is optional but **requires Duo Stars**. Duo Stars never requires it, nor names it in its code.
 - Repair turrets and adjustable inserters **leave Duo Stars** for this mod: people must be able to play Duo Stars without them.
 - **One checkbox per distinct option**, all visible, all startup settings (owner's choice, 2026-12-26: simpler, and they still change on a save in progress). Unticking never destroys what is built.
-- Options: walk between buildings, merged chests, adjustable inserters, repair turret (its "no repair pack" alert under the same checkbox), repair of damaged items in the inventory, depleted drills marked for deconstruction.
-- Refused, never propose again: longer build reach, automatic manual mode for trains, even distribution (Ctrl + drag), an alert when a drill runs out.
+- Options: walk between buildings, merged chests, adjustable inserters, repair turret (its "no repair pack" alert under the same checkbox), repair of damaged items in the inventory.
+- Refused, never propose again: longer build reach, automatic manual mode for trains, even distribution (Ctrl + drag), an alert when a drill runs out, depleted drills marked for deconstruction (tried in 0.4.0, removed in 0.4.2: the base game's behaviour is wanted).
 
 ## Conventions
 
@@ -30,3 +30,4 @@ Close Factorio, then `powershell -ExecutionPolicy Bypass -File tools\test-load.p
 - **P4, done 2026-12-26**: every option unticked on its own, all unticked with Waxo, Extreme with and without Waxo, beside Squeak Through 2: all pass (`tools\test-load.ps1 -Untick <option>`, `-Difficulty extreme`). Copies of the owner's saves moved straight from the portal versions (Duo Stars 0.17.2, Waxo 0.6.8) to the new zips lose nothing, options ticked or not. Two players on two computers not tested.
 - **P5, published 2026-12-26**: 0.4.0 on the mod portal, with Duo Stars 0.18.1 and Waxo 0.6.9 the same day; public GitHub repository `Nemcelt/duo-stars-qol` (the page's pictures come from its `main` branch). Page: `docs/portal/description.md`, pictures by `tools\showcase.ps1` in the real game then `python tools\portal-images.py`, which also draws `thumbnail.png`. Published by `python tools\publish.py --only duo-stars-qol [--images]` from `..\duo-stars`. Not tried with two players on two computers.
 - **0.4.1, published 2026-12-26** (texts only, without load tests at the owner's request): name of the Long inserters researches, lost in the split (the game names `x-1`, `x-2` with the key `x`). `tools\test-load.ps1` now runs `tools\check-locale.py`; this new step has not run inside it yet.
+- **0.4.2, published 2026-12-26** (without load tests, at the owner's request): the marking of depleted drills is gone, with its checkbox, texts, tests and portal picture. Drills already marked in a save stay marked. The Duo Stars page in the repository says five features; the one online follows with the next Duo Stars release.
