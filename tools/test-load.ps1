@@ -134,6 +134,14 @@ if ($missing) {
 }
 Write-Host "OK ($variant): every mod file exists" -ForegroundColor Green
 
+$names = python (Join-Path $PSScriptRoot "check-locale.py") $variant
+if ($LASTEXITCODE -ne 0) {
+  $names | ForEach-Object { Write-Host "  $_" }
+  Write-Host "FAILED ($variant): names missing" -ForegroundColor Red
+  exit 1
+}
+Write-Host "OK ($variant): every name exists in English and French" -ForegroundColor Green
+
 $map = Join-Path $testRoot "test-map.zip"
 $reportPath = Join-Path $writeDir "script-output\duo-stars-qol-selftest.txt"
 Remove-Item $reportPath -ErrorAction SilentlyContinue
