@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-26
+  Features:
+    - The repair turret and its six tiers, until now in Duo Stars, are here, with a checkbox. Existing saves keep them. Requires Duo Stars 0.18.1.
+    - Alert when a repair turret has no repair pack left, in it or in the turrets and roboports it is linked to.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-26
   Features:

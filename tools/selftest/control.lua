@@ -15,6 +15,7 @@ local ON = settings.startup["duo-stars-qol-walk-between"].value
 local REPORT = "duo-stars-qol-selftest.txt"
 local COUNT = 6          -- buildings in a row
 local WALK_TICKS = 240
+local LATE_TICKS = 2200   -- the alert of the repair turret waits 1800 ticks
 
 local CASES = {
   {name = "pipe"}, {name = "pipe-to-ground"}, {name = "heat-pipe"},
@@ -35,6 +36,18 @@ local function option_checks(report)
   local sides = prototypes.technology["duo-stars-inserter-sides"]
   report(sides.hidden == not inserters and sides.enabled == inserters, "the inserter researches follow their checkbox (" .. tostring(inserters) .. ")")
   report(prototypes.recipe["long-handed-inserter"].hidden == inserters, "the long-handed inserter shows when adjustable inserters are off")
+  local turret = option("repair-turret")
+  local shown, seen = 0, 0
+  for _, technology in pairs(prototypes.technology) do
+    for _, effect in pairs(technology.effects) do
+      local recipe = effect.type == "unlock-recipe" and prototypes.recipe[effect.recipe]
+      if recipe and recipe.main_product and string.find(recipe.main_product.name, "^duo%-stars%-repair%-turret%-") then
+        seen = seen + 1
+        if technology.enabled and not technology.hidden and not recipe.hidden then shown = shown + 1 end
+      end
+    end
+  end
+  report(seen >= 6 and shown == (turret and seen or 0), "the repair turret researches follow their checkbox (" .. shown .. " of " .. seen .. " shown)")
   report(prototypes.entity["burner-inserter"].allow_custom_vectors, "inserters already set keep their tiles either way")
 end
 
@@ -76,11 +89,12 @@ local function build()
   surface.request_to_generate_chunks({20, 60}, 2)
   surface.force_generate_chunk_requests()
   for name, run in pairs({options = option_checks,
-      merge = function(r) checks.merge(surface, r) end, inserter = function(r) checks.inserter(surface, r, test) end}) do
+      merge = function(r) checks.merge(surface, r) end, inserter = function(r) checks.inserter(surface, r, test) end,
+      repair = function(r) checks.repair_build(r, test) end}) do
     local ok, problem = pcall(run, report)
     report(ok, "the " .. name .. " checks run" .. (ok and "" or (": " .. tostring(problem))))
   end
-  storage.first_lines, storage.target = lines, test.inserter_target
+  storage.first_lines, storage.target, storage.test = lines, test.inserter_target, test
 end
 
 local function report()
@@ -108,12 +122,28 @@ local function report()
       check(false, name .. ": too narrow for inserters (" .. box.right_bottom.x .. ")")
     end
   end
+  checks.alert_early(check, storage.test)
+end
+
+local function late_report()
+  local lines = storage.first_lines
+  local function check(ok, text) table.insert(lines, (ok and "OK   " or "FAIL ") .. text) end
+  checks.repair_after(check, storage.test)
+  checks.alert_late(check, storage.test)
   helpers.write_file(REPORT, table.concat(lines, "\n") .. "\n")
 end
 
 script.on_init(build)
 script.on_event(defines.events.on_tick, function(event)
-  if not storage.walkers or storage.reported then return end
+  if not storage.walkers or storage.finished then return end
+  if event.tick % 300 == 0 then checks.repair_power(storage.test) end
+  if storage.reported then
+    if event.tick - storage.start >= LATE_TICKS then
+      storage.finished = true
+      late_report()
+    end
+    return
+  end
   storage.start = storage.start or event.tick
   for _, walker in ipairs(storage.walkers) do
     local character = walker.character

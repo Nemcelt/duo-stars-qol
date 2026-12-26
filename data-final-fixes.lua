@@ -6,6 +6,11 @@ for _, inserter in pairs(data.raw.inserter) do
   inserter.allow_custom_vectors = true
 end
 
+-- After every mod made its recipes.
+if not settings.startup["duo-stars-qol-repair-turret"].value then
+  require("prototypes.repair-turret").retire()
+end
+
 -- Once the chests have their look.
 require("prototypes.merge-chests")
 

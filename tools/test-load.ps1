@@ -7,7 +7,7 @@
   Close Factorio first.
 
   1. Dumps the prototype data to .test\data-raw-dump-<variant>.json.
-  2. Creates a map and runs it for 600 ticks: the self-test mod
+  2. Creates a map and runs it for 2400 ticks: the self-test mod
      (tools\selftest) makes characters walk between buildings.
 
   Usage: powershell -ExecutionPolicy Bypass -File tools\test-load.ps1 [-WithWaxo] [-Off] [-WithSqueak]
@@ -24,7 +24,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$startupOptions = @("duo-stars-qol-walk-between", "duo-stars-qol-merge-chests", "duo-stars-qol-adjustable-inserters")
+$startupOptions = @("duo-stars-qol-walk-between", "duo-stars-qol-merge-chests", "duo-stars-qol-adjustable-inserters", "duo-stars-qol-repair-turret")
 
 $repo = Split-Path -Parent $PSScriptRoot
 $projects = Split-Path -Parent $repo
@@ -129,7 +129,7 @@ $map = Join-Path $testRoot "test-map.zip"
 $reportPath = Join-Path $writeDir "script-output\duo-stars-qol-selftest.txt"
 Remove-Item $reportPath -ErrorAction SilentlyContinue
 Invoke-Factorio @("--create", "`"$map`"", "--map-gen-seed", "123456") "control stage (new map)"
-Invoke-Factorio @("--benchmark", "`"$map`"", "--benchmark-ticks", "600", "--disable-audio") "runtime (600 ticks)"
+Invoke-Factorio @("--benchmark", "`"$map`"", "--benchmark-ticks", "2400", "--disable-audio") "runtime (2400 ticks)"
 
 $report = Get-Content $reportPath -ErrorAction SilentlyContinue
 if (-not $report) { Write-Host "FAILED ($variant): self-test report missing" -ForegroundColor Red; exit 1 }

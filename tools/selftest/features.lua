@@ -113,4 +113,74 @@ function checks.inserter(surface, report, test)
   test.inserter = inserter
 end
 
+-- Repair turret (scripts/repair-turret.lua): one turret with packs, one linked
+-- to it without, one alone without; walls to repair around them.
+function checks.repair_build(report, test)
+  local surface = game.create_surface("duo-stars-qol-repair", {width = 1200, height = 200})
+  surface.generate_with_lab_tiles = true
+  local force = game.forces.player
+  local function place(name, position) return surface.create_entity{name = name, position = position, force = force, raise_built = true} end
+  local function wall(position)
+    local entity = place("stone-wall", position)
+    entity.health = 100
+    return entity
+  end
+  for _, x in pairs({-400, -302, 400}) do surface.request_to_generate_chunks({x, 60}, 3) end
+  surface.force_generate_chunk_requests()
+  test.repair = place("duo-stars-repair-turret-1", {-400, 60})
+  test.repair.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 10}
+  test.linked = place("duo-stars-repair-turret-1", {-302, 60})
+  test.alone = place("duo-stars-repair-turret-1", {400, 60})
+  for _, turret in pairs({test.repair, test.linked, test.alone}) do turret.energy = 1e9 end
+  test.damaged = wall({-396, 60})
+  -- in a corner of the area, where a circle would not reach, and just outside
+  test.corner, test.outside = wall({-444.5, 15.5}), wall({-454.5, 15.5})
+  test.linked_wall, test.alone_wall = wall({-260, 60}), wall({404, 60})
+  for tier = 1, 6 do
+    local prototype = prototypes.entity["duo-stars-repair-turret-" .. tier]
+    local buffer = prototype.electric_energy_source_prototype.buffer_capacity
+    report(prototype.construction_radius == 40 + 10 * tier and buffer <= 2e6, string.format(
+      "repair turret %d: reach %d, reserve %.1f MJ", tier, prototype.construction_radius, buffer / 1e6))
+  end
+end
+
+function checks.repair_after(report, test)
+  -- the six of the walking test were placed without a build event
+  local tracked = remote.call("duo-stars-qol", "repair_rescan")
+  report(tracked == 9, "the script tracks every repair turret (" .. tracked .. ")")
+  report(test.damaged.health > 110, string.format("a repair turret repairs a damaged wall (%.0f)", test.damaged.health))
+  report(test.corner.health > 100 and test.outside.health < 101, string.format(
+    "it covers its whole square, 50 tiles around (corner %.0f, outside %.0f)", test.corner.health, test.outside.health))
+  report(test.linked_wall.health > 100 and test.alone_wall.health < 101, string.format(
+    "it uses the packs of the turrets it is linked to (linked %.0f, alone %.0f)", test.linked_wall.health, test.alone_wall.health))
+end
+
+-- The turrets of this test the alert is about.
+local function out_of_packs(test)
+  local found = {}
+  for _, turret in pairs(remote.call("duo-stars-qol", "repair_out_of_packs")) do
+    if turret.surface == test.alone.surface then table.insert(found, turret) end
+  end
+  return found
+end
+
+--- Keeps the turrets of the test powered.
+function checks.repair_power(test)
+  for _, turret in pairs({test.repair, test.linked, test.alone}) do turret.energy = 1e9 end
+end
+
+-- The alert waits 30 seconds, names the turret left alone only, and stops once it is filled.
+function checks.alert_early(report, test)
+  report(#out_of_packs(test) == 0, "no alert yet for a turret just built")
+end
+
+function checks.alert_late(report, test)
+  local empty = out_of_packs(test)
+  report(#empty == 1 and empty[1] == test.alone, "the alert names the only turret without a pack at hand (" .. #empty .. ")")
+  test.alone.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 1}
+  report(#out_of_packs(test) == 0, "the alert stops once the turret has a pack")
+  test.repair.get_inventory(defines.inventory.roboport_material).clear()
+  report(#out_of_packs(test) == 0, "a network just emptied has its 30 seconds too")
+end
+
 return checks

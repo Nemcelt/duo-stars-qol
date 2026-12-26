@@ -6,7 +6,7 @@ Optional add-on of Duo Stars (`..\duo-stars`, its own repository), Factorio 2.1.
 
 - The mod is optional but **requires Duo Stars**. Duo Stars never requires it, nor names it in its code.
 - Repair turrets and adjustable inserters **leave Duo Stars** for this mod: people must be able to play Duo Stars without them.
-- **One checkbox per distinct option**, all visible. Unticking never destroys what is built.
+- **One checkbox per distinct option**, all visible, all startup settings (owner's choice, 2026-12-26: simpler, and they still change on a save in progress). Unticking never destroys what is built.
 - Options: walk between buildings, merged chests, adjustable inserters, repair turret (its "no repair pack" alert under the same checkbox), repair of damaged items in the inventory, depleted drills marked for deconstruction.
 - Refused, never propose again: longer build reach, automatic manual mode for trains, even distribution (Ctrl + drag).
 
@@ -25,7 +25,7 @@ Close Factorio, then `powershell -ExecutionPolicy Bypass -File tools\test-load.p
 
 - **P0, done 2026-12-26**: walk between buildings (`prototypes/walk-between.lua`) and its checkbox. Tests pass with Duo Stars, with Waxo, unticked, and beside Squeak Through 2 (ours then steps aside). Checked in game by the owner (0.1.0, installed in place of Squeak Through 2). Known: small biters (0.4 wide) fit in the gaps too, medium ones do not.
 - **P1, done 2026-12-26**, checked in game by the owner: adjustable inserters and merged chests moved here from Duo Stars, with their checkboxes; the long-handed inserter is back in Duo Stars. QoL 0.2.0 requires Duo Stars 0.18.0 (its branch `feat/qol-split`). Load tests pass in every variant, Duo Stars alone (Normal, Extreme) and Waxo without this mod too; the prototypes are the same as in 0.17.2. Copies of the owner's saves updated with this mod lose nothing (`SAVE`: 8273 buildings, 763 inserters, 105 researches). Without it, the same save loses its 4 merged chests and their content, and 125 inserters go back to their normal tiles. The images and sheets of the merged chests stay in Duo Stars until its buildings pack gets a new version.
-- P2: repair turret with its 6 tiers (Duo Stars' generator) and its alert; Waxo gets `(?) duo-stars-qol`.
+- **P2, done 2026-12-26**, checked in game by the owner (turret and alert): repair turret, its 6 tiers and researches moved here (`prototypes/repair-turret.lua`, tiers by `DuoStars.generate_tiers`), with its checkbox and its alert: one per network without any pack for 30 seconds, none for a turret without power. QoL 0.3.0 requires Duo Stars 0.18.1; wax-o 0.6.9 gets `(?) duo-stars-qol`, its field repair research only exists with this mod. All uncommitted. Load tests pass in every variant (ticked, unticked, with Waxo), Duo Stars alone (Normal, Extreme), Waxo with and without this mod; the prototypes are the same as before the move. Copies of the owner's saves lose nothing, ticked or not (`SAVE`: 10 turrets, 466 packs); without this mod the turrets go. P1 and P2 are kept apart in `tmp/p1/` and `tmp/p2/` (both repositories), for one commit each. The turret's images stay in Duo Stars.
 - P3: inventory repair (after the Inventory Repair mod, MIT; step aside when it is installed) and depleted drills.
 - P4: compatibility, on a copy of the owner's save: nothing lost when the mod is installed with the Duo Stars update.
 - P5: packaging and portal page, with a warning: without this mod, the Duo Stars update removes merged chests (and their content) and repair turrets.

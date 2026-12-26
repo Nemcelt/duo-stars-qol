@@ -1,10 +1,12 @@
 local events = require("__duo-stars__.lib.events")
 local adjustable_inserter = require("scripts.adjustable-inserter")
 local merge_chests = require("scripts.merge-chests")
+local repair_turret = require("scripts.repair-turret")
 
 local function on(option) return settings.startup["duo-stars-qol-" .. option].value end
 
-local modules = {merge_chests}
+-- The repair turret works with its option off too, for those already built.
+local modules = {merge_chests, repair_turret}
 if on("adjustable-inserters") then
   table.insert(modules, adjustable_inserter)
 else
@@ -23,4 +25,12 @@ remote.add_interface("duo-stars-qol", {
   --- reason, research).
   inserter_read = function(entity) return adjustable_inserter.read(entity) end,
   inserter_set = function(entity, kind, a, b) return adjustable_inserter.set(entity, kind, a, b) end,
+  --- Finds the repair turrets no build event told about (returns how many are
+  --- tracked); those the alert is about; raises it for a player.
+  repair_rescan = function()
+    repair_turret.rescan()
+    return table_size(storage.repair_turrets or {})
+  end,
+  repair_out_of_packs = function() return repair_turret.out_of_packs() end,
+  repair_alert = function(player, turret) repair_turret.alert(player, turret) end,
 })
