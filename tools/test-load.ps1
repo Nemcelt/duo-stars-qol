@@ -11,8 +11,11 @@
      (tools\selftest) makes characters walk between buildings.
 
   Usage: powershell -ExecutionPolicy Bypass -File tools\test-load.ps1 [-WithWaxo] [-Off] [-WithSqueak]
+                                                                  [-Untick merge-chests] [-Difficulty extreme]
     -WithWaxo    also loads ..\wax-o
     -Off         unticks every option
+    -Untick      unticks one option (its name without "duo-stars-qol-")
+    -Difficulty  the Duo Stars difficulty
     -WithSqueak  also loads Squeak Through 2, copied from your own mods folder:
                  our option must then leave it the work
 #>
@@ -20,6 +23,8 @@ param(
   [switch]$WithWaxo,
   [switch]$Off,
   [switch]$WithSqueak,
+  [string]$Untick = "",
+  [string]$Difficulty = "normal",
   [string]$FactorioExe = "C:\Program Files (x86)\Steam\steamapps\common\Factorio\bin\x64\factorio.exe"
 )
 $ErrorActionPreference = "Stop"
@@ -28,7 +33,8 @@ $startupOptions = @("duo-stars-qol-walk-between", "duo-stars-qol-merge-chests", 
 
 $repo = Split-Path -Parent $PSScriptRoot
 $projects = Split-Path -Parent $repo
-$variant = $(if ($WithWaxo) { "waxo" } else { "duo" }) + $(if ($Off) { "-off" } else { "" }) + $(if ($WithSqueak) { "-squeak" } else { "" })
+$variant = $(if ($WithWaxo) { "waxo" } else { "duo" }) + $(if ($Off) { "-off" } else { "" }) + $(if ($WithSqueak) { "-squeak" } else { "" }) + $(if ($Untick) { "-no-$Untick" } else { "" }) + $(if ($Difficulty -ne "normal") { "-$Difficulty" } else { "" })
+if ($Untick -and $startupOptions -notcontains "duo-stars-qol-$Untick") { throw "Unknown option: $Untick" }
 $testRoot = Join-Path $env:LOCALAPPDATA "duo-stars-qol-test\$variant"
 $modsDir = Join-Path $testRoot "mods"
 $writeDir = Join-Path $testRoot "write-data"
@@ -63,7 +69,7 @@ if ($WithSqueak) {
   Set-Content -Encoding ascii (Join-Path $modsDir "mod-list.json")
 
 # mod-settings.dat is a binary "property tree"; settings left out keep their default.
-function Write-BoolSettings([string]$Path, [string[]]$Names, [bool]$Value) {
+function Write-Settings([string]$Path, [string[]]$Unticked, [string]$Difficulty) {
   $bytes = New-Object System.Collections.Generic.List[byte]
   function Add-UInt32([int]$v) { $bytes.AddRange([BitConverter]::GetBytes([uint32]$v)) }
   function Add-String([string]$s) {
@@ -75,18 +81,21 @@ function Write-BoolSettings([string]$Path, [string[]]$Names, [bool]$Value) {
   2, 1, 24, 0 | ForEach-Object { $bytes.AddRange([BitConverter]::GetBytes([uint16]$_)) }  # game version
   $bytes.Add(0)
   Add-Dictionary 3
-  Add-String "startup"; Add-Dictionary $Names.Count
-  foreach ($name in $Names) {
+  Add-String "startup"; Add-Dictionary ($Unticked.Count + 1)
+  foreach ($name in $Unticked) {
     Add-String $name; Add-Dictionary 1; Add-String "value"
-    $bytes.Add(1); $bytes.Add(0); $bytes.Add([byte][int]$Value)
+    $bytes.Add(1); $bytes.Add(0); $bytes.Add(0)
   }
+  Add-String "duo-stars-difficulty"; Add-Dictionary 1; Add-String "value"
+  $bytes.Add(3); $bytes.Add(0); Add-String $Difficulty
   Add-String "runtime-global"; Add-Dictionary 0
   Add-String "runtime-per-user"; Add-Dictionary 0
   [IO.File]::WriteAllBytes($Path, $bytes.ToArray())
 }
 $settingsPath = Join-Path $modsDir "mod-settings.dat"
 Remove-Item $settingsPath -ErrorAction SilentlyContinue
-if ($Off) { Write-BoolSettings $settingsPath $startupOptions $false }
+$unticked = @(if ($Off) { $startupOptions } elseif ($Untick) { "duo-stars-qol-$Untick" })
+if ($unticked.Count -or $Difficulty -ne "normal") { Write-Settings $settingsPath $unticked $Difficulty }
 
 function Invoke-Factorio([string[]]$FactorioArgs, [string]$Step) {
   $allArgs = @("--config", "`"$configPath`"", "--mod-directory", "`"$modsDir`"") + $FactorioArgs
