@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-27
+  Features:
+    - Longer reach: four researches to build, open, mine and drop from farther away, up to 80 more tiles. Requires Duo Stars 0.19.0.
+    - Larger inventory: three researches, 10 more slots each.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.2
 Date: 2026-12-26
   Changes:

@@ -2,7 +2,7 @@
 
 **Requires [Duo Stars](https://mods.factorio.com/mod/duo-stars)**: this is an optional add-on, it does not run on its own.
 
-Five comfort features for Duo Stars. **Each one has its own checkbox** in the mod settings: keep only what you like.
+Seven comfort features for Duo Stars. **Each one has its own checkbox** in the mod settings: keep only what you like.
 
 > **Already playing Duo Stars?** Merged chests, adjustable inserters and repair turrets were part of Duo Stars up to 0.17.2, and are now here. **Install this mod before you load your save with Duo Stars 0.18.0 or later**, and everything stays in place. Without it, merged chests disappear with their content, repair turrets disappear, and inserters go back to their normal tiles. Keep a backup of your save.
 
@@ -36,11 +36,19 @@ A small tower that repairs the damaged buildings around it with repair packs, in
 
 Damaged buildings, turrets and vehicles you carry are repaired little by little with the repair packs you carry, at the speed and cost of repairing by hand.
 
+## Longer reach
+
+Four researches to build, open, mine and drop from farther away, all at the same distance: up to 80 more tiles. They add up with the mission rewards of Duo Stars.
+
+## Larger inventory
+
+Three researches, 10 more slots each.
+
 ---
 
 ## Settings
 
-Five checkboxes, all ticked at first, in **Settings > Mod settings > Startup**. Changing one restarts the game, but works on a save in progress. Unticking a feature never removes what is already built.
+Seven checkboxes, all ticked at first, in **Settings > Mod settings > Startup**. Changing one restarts the game, but works on a save in progress. Unticking a feature never removes what is already built nor undoes a research.
 
 ## Compatibility
 

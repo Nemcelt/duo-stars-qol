@@ -11,4 +11,6 @@ data:extend({
   checkbox("adjustable-inserters", "c"),
   checkbox("repair-turret", "d"),
   checkbox("inventory-repair", "e"),
+  checkbox("long-reach", "f"),
+  checkbox("large-inventory", "g"),
 })

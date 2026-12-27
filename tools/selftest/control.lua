@@ -51,6 +51,34 @@ local function option_checks(report)
   report(prototypes.entity["burner-inserter"].allow_custom_vectors, "inserters already set keep their tiles either way")
 end
 
+-- The researches of the characters, on a force of their own.
+local REACH = {"character_build_distance_bonus", "character_reach_distance_bonus", "character_resource_reach_distance_bonus",
+               "character_item_drop_distance_bonus"}
+local function character_checks(report)
+  local force = game.create_force("duo-stars-qol-character")
+  local function line(name, levels, fields, goals)
+    local on = option(name)
+    for level = 1, levels do
+      local technology = force.technologies["duo-stars-" .. name .. "-" .. level]
+      if not technology then return report(false, name .. " " .. level .. ": no such research") end
+      report(technology.enabled == on and technology.prototype.hidden == not on, name .. " " .. level .. " follows its checkbox (" .. tostring(on) .. ")")
+      local before = {}
+      for _, field in pairs(fields) do before[field] = force[field] end
+      technology.researched = true
+      local right, values = true, {}
+      for _, field in pairs(fields) do
+        table.insert(values, force[field])
+        if force[field] - before[field] ~= goals[level] then right = false end
+      end
+      report(right, name .. " " .. level .. ": +" .. goals[level] .. " (" .. table.concat(values, ", ") .. ")")
+    end
+  end
+  line("long-reach", 4, REACH, {10, 15, 25, 30})
+  line("large-inventory", 3, {"character_inventory_slots_bonus"}, {10, 10, 10})
+  force.reset_technology_effects()
+  report(force.character_build_distance_bonus == 80, "the researches done keep their effect (" .. force.character_build_distance_bonus .. ")")
+end
+
 local function build()
   local surface = game.create_surface("duo-stars-qol-test", {width = 2000, height = 200})
   surface.generate_with_lab_tiles = true
@@ -88,7 +116,7 @@ local function build()
   local function report(ok, text) table.insert(lines, (ok and "OK   " or "FAIL ") .. text) end
   surface.request_to_generate_chunks({20, 60}, 2)
   surface.force_generate_chunk_requests()
-  for name, run in pairs({options = option_checks,
+  for name, run in pairs({options = option_checks, character = character_checks,
       merge = function(r) checks.merge(surface, r) end, inserter = function(r) checks.inserter(surface, r, test) end,
       repair = function(r) checks.repair_build(r, test) end,
       inventory = function(r) checks.inventory(surface, r) end}) do
