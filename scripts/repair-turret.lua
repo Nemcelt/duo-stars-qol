@@ -5,6 +5,9 @@
 -- When a turret and everything it is linked to run out of packs, the players
 -- of its force get an alert on the map (off with the option).
 
+local repair_damage = require("scripts.repair-damage")
+local repair_jet = require("lib.repair-jet")
+
 local repair_turret = {}
 
 local PREFIX = "duo-stars-repair-turret-"
@@ -72,9 +75,11 @@ local function scan_cell(turret, scan, index, radius)
   local right = math.min(left + CELL, turret.position.x + radius)
   local bottom = math.min(top + CELL, turret.position.y + radius)
   local hurt = false
+  local hidden = repair_damage.records()
   for _, entity in pairs(turret.surface.find_entities_filtered{area = {{left, top}, {right, bottom}}, force = turret.force}) do
     local unit = entity.unit_number
-    if unit and entity ~= turret and entity.type ~= "character" and entity.health and entity.health < entity.max_health then
+    if unit and entity ~= turret and entity.type ~= "character" and entity.health
+       and (entity.health < entity.max_health or hidden[unit]) then
       hurt = true
       if not scan.found[unit] and table_size(scan.found) < FOUND_MAX then scan.found[unit] = entity end
     end
@@ -96,7 +101,8 @@ end
 local function worst(turret, scan, radius, done)
   local best, best_unit, best_share
   for unit, entity in pairs(scan.found) do
-    local share = entity.valid and entity.health and entity.surface == turret.surface and entity.health / entity.max_health or 1
+    local share = entity.valid and entity.health and entity.surface == turret.surface
+      and 1 - repair_damage.missing(entity) / entity.max_health or 1
     if share >= 1 or math.abs(entity.position.x - turret.position.x) > radius + 1
        or math.abs(entity.position.y - turret.position.y) > radius + 1 then
       scan.found[unit] = nil
@@ -105,6 +111,16 @@ local function worst(turret, scan, radius, done)
     end
   end
   return best, best_unit
+end
+
+local function shoot(turret, target)
+  local source = {x = turret.position.x + repair_jet.source[1], y = turret.position.y + repair_jet.source[2]}
+  local dx, dy = target.position.x - source.x, target.position.y - source.y
+  local box = target.selection_box
+  turret.surface.create_entity{
+    name = repair_jet.pick(math.sqrt(dx * dx + dy * dy), box.right_bottom.x - box.left_top.x),
+    position = source, source_position = source, target = target, force = turret.force,
+  }
 end
 
 local function repair(turret)
@@ -122,55 +138,73 @@ local function repair(turret)
   end
   sweep(turret, scan, tier, radius)
 
-  local done = {}
+  -- Damage found by the sweep (turret just built, power back): the robots on
+  -- their way turn back.
+  if repair_turret.hides_damage and next(scan.found) and find_pack(turret, scan) then
+    for _, entity in pairs(scan.found) do
+      if entity.valid and entity.surface == turret.surface then repair_damage.take(entity) end
+    end
+  end
+
+  local done, shot = {}, false
   for _ = 1, tier + 1 do
     local target, unit = worst(turret, scan, radius, done)
     if not target then break end
     local pack = find_pack(turret, scan)
     if not pack then break end
     done[unit] = true
-    local amount = math.min(heal, target.max_health - target.health)
-    target.health = target.health + amount
+    local amount = math.min(heal, repair_damage.missing(target))
+    repair_damage.mend(target, amount)
     pack.drain_durability(amount)
-    -- The beam leaves from the emitter on top of the tower.
-    turret.surface.create_entity{name = "duo-stars-repair-beam", position = turret.position,
-      source = turret, source_offset = {0, -3.36}, target = target, duration = 40}
+    shoot(turret, target)
+    shot = true
   end
+  if shot then turret.surface.play_sound{path = repair_jet.sound, position = turret.position} end
 end
 
 --- A function telling, for this tick, whether a turret able to work covers a
 --- damaged building. It then repairs that building without waiting for its sweep.
+--- Asked at every hit: the turrets are read once per tick.
+local asked = {tick = -1}
 function repair_turret.coverage()
-  local ready, packs = {}, {}
-  local function able(unit_number, turret)
-    if ready[unit_number] ~= nil then return ready[unit_number] end
-    local cell = turret.logistic_cell
+  if asked.tick == game.tick then return asked.covers end
+  local places, packs = {}, {}
+  for unit_number, turret in pairs(storage.repair_turrets or {}) do
+    if turret.valid and turret.energy > 0 then
+      local position, cell = turret.position, turret.logistic_cell
+      table.insert(places, {unit_number = unit_number, turret = turret, x = position.x, y = position.y,
+        surface = turret.surface_index, force = turret.force_index, radius = cell and cell.construction_radius or 50})
+    end
+  end
+  local function able(place)
+    if place.able ~= nil then return place.able end
+    local cell = place.turret.logistic_cell
     local network = cell and cell.valid and cell.logistic_network
-    local has_pack = pack_in(turret) ~= nil
-    if not has_pack and network and network.valid then
+    place.able = pack_in(place.turret) ~= nil
+    if not place.able and network and network.valid then
       -- asked once per network: without a pack, every roboport is read
       local id = network.network_id
-      if packs[id] == nil then packs[id] = find_pack(turret, (storage.repair_scans or {})[unit_number] or {}) ~= nil end
-      has_pack = packs[id]
+      if packs[id] == nil then
+        packs[id] = find_pack(place.turret, (storage.repair_scans or {})[place.unit_number] or {}) ~= nil
+      end
+      place.able = packs[id]
     end
-    ready[unit_number] = turret.energy > 0 and has_pack
-    return ready[unit_number]
+    return place.able
   end
-  return function(target)
-    local position, surface, force = target.position, target.surface, target.force
-    for unit_number, turret in pairs(storage.repair_turrets or {}) do
-      if turret.valid and turret ~= target and turret.surface == surface and turret.force == force then
-        local radius = turret.logistic_cell and turret.logistic_cell.construction_radius or 50
-        if math.abs(position.x - turret.position.x) <= radius and math.abs(position.y - turret.position.y) <= radius
-           and able(unit_number, turret) then
-          local scan = (storage.repair_scans or {})[unit_number]
-          if scan then scan.found[target.unit_number] = target end
-          return true
-        end
+  asked = {tick = game.tick, covers = function(target)
+    local position, surface, force, unit_number = target.position, target.surface_index, target.force_index, target.unit_number
+    for _, place in ipairs(places) do
+      if place.surface == surface and place.force == force and place.unit_number ~= unit_number
+         and math.abs(position.x - place.x) <= place.radius and math.abs(position.y - place.y) <= place.radius
+         and place.turret.valid and able(place) then
+        local scan = (storage.repair_scans or {})[place.unit_number]
+        if scan then scan.found[unit_number] = target end
+        return true
       end
     end
     return false
-  end
+  end}
+  return asked.covers
 end
 
 local function on_built(event)

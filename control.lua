@@ -1,6 +1,7 @@
 local events = require("__duo-stars__.lib.events")
 local adjustable_inserter = require("scripts.adjustable-inserter")
 local merge_chests = require("scripts.merge-chests")
+local repair_damage = require("scripts.repair-damage")
 local repair_turret = require("scripts.repair-turret")
 local repair_robots = require("scripts.repair-robots")
 local inventory_repair = require("scripts.inventory-repair")
@@ -36,8 +37,10 @@ remote.add_interface("duo-stars-qol", {
     return table_size(storage.repair_turrets or {})
   end,
   repair_out_of_packs = function() return repair_turret.out_of_packs() end,
-  --- How many robots wait for a repair turret to do their job.
-  repair_robots_held = function() return table_size(storage.held_robots or {}) end,
+  --- What a building lost, hidden from the game or not, and how many buildings
+  --- have hidden damage.
+  repair_missing = function(entity) return repair_damage.missing(entity) end,
+  repair_hidden = function() return table_size(repair_damage.records()) end,
   --- One repair pass on the main inventory of a character or player: nil when
   --- nothing is left to do, "working" or "repaired".
   inventory_repair_pass = function(owner) return inventory_repair.pass(owner.get_main_inventory()) end,

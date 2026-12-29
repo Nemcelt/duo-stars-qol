@@ -1,97 +1,78 @@
--- Robots of the base wait while a repair turret does the job. The game sends a
--- robot as soon as a building is damaged, often from the other side of the
--- base, and the turret is done long before it arrives. The robot is held in
--- the air as soon as it is out of its roboport: it keeps its order, so the game
--- sends no other one, and flies back once the building is whole. It goes on
--- when no turret can do it (no power, no pack, destroyed).
--- Robots of a personal roboport are left alone (owner's choice, 2026-12-29).
+-- Robots stay in their roboport while a repair turret does the job. The game
+-- sends one the tick after a building is damaged, often from the other side of
+-- the base, and the turret is done long before it arrives. The damage of the
+-- buildings a working turret covers is hidden from the game
+-- (scripts/repair-damage.lua); it comes back when no turret can repair them any
+-- more (no power, no pack, destroyed), and robots go as usual.
+-- Before 0.5.2 the robots left and were stopped in the air: refused by the
+-- owner (2026-12-29), they waited there with their pack.
 
+local repair_damage = require("scripts.repair-damage")
 local repair_turret = require("scripts.repair-turret")
 
 local repair_robots = {}
 
 local EVERY = 10
--- Robots looked at in one pass, per network: a big construction site has a
--- thousand of them in the air.
-local PER_PASS = 100
--- A robot that leaves, enters or charges at a roboport must keep running: the
--- game crashes when one is stopped while it leaves (tried on 2.1.28).
-local CLEAR = 6
-local ENERGY_SHARE = 0.3  -- below 0.2 it goes to charge
 
-local function clear_of_roboports(robot, network)
-  local cell = network.find_cell_closest_to(robot.position)
-  local owner = cell and cell.valid and cell.owner
-  if not (owner and owner.valid) then return false end
-  local dx, dy = owner.position.x - robot.position.x, owner.position.y - robot.position.y
-  return dx * dx + dy * dy > CLEAR * CLEAR
-end
-
-local function charged(robot)
-  local battery = robot.prototype.get_max_energy(robot.quality) * (1 + robot.force.worker_robots_battery_modifier)
-  return robot.energy > ENERGY_SHARE * battery
-end
-
-local function damaged(target)
-  return target and target.valid and target.unit_number and target.health and target.health < target.max_health
-end
-
-local function release(unit_number, held)
-  if held.robot.valid then held.robot.disabled_by_script = false end
-  storage.held_robots[unit_number] = nil
-end
-
-function repair_robots.release_all()
-  for unit_number, held in pairs(storage.held_robots or {}) do release(unit_number, held) end
-end
-
-local function hold(network, covered)
-  local robots = network.construction_robots
-  local count = #robots
-  if count == 0 then return end
-  local first = count > PER_PASS and (game.tick / EVERY * PER_PASS) % count or 0
-  for i = 1, math.min(count, PER_PASS) do
-    local robot = robots[(first + i - 1) % count + 1]
-    local order = robot.robot_order_queue[1]
-    if order and order.type == defines.robot_order_type.repair and not storage.held_robots[robot.unit_number]
-       and damaged(order.target) and charged(robot) and clear_of_roboports(robot, network) and covered(order.target) then
-      robot.disabled_by_script = true
-      storage.held_robots[robot.unit_number] = {robot = robot, target = order.target}
+local function on_damaged(event)
+  local entity = event.entity
+  if not (entity.valid and entity.unit_number) or not next(storage.repair_turrets or {}) then return end
+  if event.final_health <= 0 then return repair_damage.forget(entity.unit_number) end
+  if repair_damage.is_counted(entity) then
+    -- it looked whole before this hit: it dies at the same total as ever
+    if repair_damage.missing(entity) >= entity.max_health then
+      repair_damage.forget(entity.unit_number)
+      local cause = event.cause and event.cause.valid and event.cause or nil
+      entity.die(event.force, cause)
+      return
     end
+  elseif not repair_turret.coverage()(entity) then
+    return
   end
-end
-
---- Surfaces with a repair turret, by force.
-local function places()
-  local found = {}
-  for _, turret in pairs(storage.repair_turrets or {}) do
-    if turret.valid then
-      local force, surface = turret.force, turret.surface
-      found[force.index .. "/" .. surface.index] = {force = force, surface = surface}
-    end
-  end
-  return found
+  repair_damage.take(entity)
 end
 
 local function pass()
-  storage.held_robots = storage.held_robots or {}
+  if not next(repair_damage.records()) then return end
   local covered = repair_turret.coverage()
-  for unit_number, held in pairs(storage.held_robots) do
-    if not (held.robot.valid and damaged(held.target) and covered(held.target)) then release(unit_number, held) end
-  end
-  for _, place in pairs(places()) do
-    for _, network in pairs(place.force.logistic_networks[place.surface.name] or {}) do
-      local cell = network.cells[1]
-      if cell and not cell.mobile then hold(network, covered) end
+  for unit_number, record in pairs(repair_damage.records()) do
+    if not record.entity.valid then
+      repair_damage.forget(unit_number)
+    elseif not covered(record.entity) then
+      repair_damage.give_back(record.entity)
     end
   end
 end
 
-if settings.startup["duo-stars-qol-repair-turret"].value then
-  repair_robots.on_nth_tick = {[EVERY] = pass}
+-- The item of a damaged building keeps its damage.
+local function before_mined(event)
+  if repair_damage.is_counted(event.entity) then repair_damage.give_back(event.entity) end
 end
 
--- Held robots start from scratch after a change of mods or of the option.
-repair_robots.on_configuration_changed = repair_robots.release_all
+if settings.startup["duo-stars-qol-repair-turret"].value then
+  repair_turret.hides_damage = true
+  repair_robots.on_nth_tick = {[EVERY] = pass}
+  repair_robots.events = {
+    [defines.events.on_entity_damaged] = on_damaged,
+    [defines.events.on_pre_player_mined_item] = before_mined,
+    [defines.events.on_robot_pre_mined] = before_mined,
+    [defines.events.on_space_platform_pre_mined] = before_mined,
+  }
+  local filters = {}
+  for _, type in ipairs(repair_damage.types()) do table.insert(filters, {filter = "type", type = type}) end
+  repair_robots.event_filters = {[defines.events.on_entity_damaged] = filters}
+end
+
+-- After a change of mods or of the option, every building gets its true health
+-- back, and the robots stopped in the air by 0.5.1 go on.
+function repair_robots.on_configuration_changed()
+  for unit_number, record in pairs(repair_damage.records()) do
+    if record.entity.valid then repair_damage.give_back(record.entity) else repair_damage.forget(unit_number) end
+  end
+  for _, held in pairs(storage.held_robots or {}) do
+    if held.robot.valid then held.robot.disabled_by_script = false end
+  end
+  storage.held_robots = nil
+end
 
 return repair_robots

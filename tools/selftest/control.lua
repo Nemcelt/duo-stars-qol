@@ -120,6 +120,7 @@ local function build()
       merge = function(r) checks.merge(surface, r) end, inserter = function(r) checks.inserter(surface, r, test) end,
       repair = function(r) checks.repair_build(r, test) end,
       robots = function(r) checks.robots_build(r, test) end,
+      jet = function(r) checks.jet_build(r, test) end,
       inventory = function(r) checks.inventory(surface, r) end}) do
     local ok, problem = pcall(run, report)
     report(ok, "the " .. name .. " checks run" .. (ok and "" or (": " .. tostring(problem))))
@@ -160,6 +161,7 @@ local function late_report()
   local function check(ok, text) table.insert(lines, (ok and "OK   " or "FAIL ") .. text) end
   checks.repair_after(check, storage.test)
   checks.robots_after(check, storage.test)
+  checks.jet_after(check, storage.test)
   checks.alert_late(check, storage.test)
   helpers.write_file(REPORT, table.concat(lines, "\n") .. "\n")
 end
@@ -169,6 +171,7 @@ script.on_event(defines.events.on_tick, function(event)
   if not storage.walkers or storage.finished then return end
   if event.tick % 300 == 0 then checks.repair_power(storage.test) end
   checks.robots_follow(storage.test, event.tick)
+  checks.jet_follow(storage.test, event.tick)
   if storage.reported then
     if event.tick - storage.start >= LATE_TICKS then
       storage.finished = true

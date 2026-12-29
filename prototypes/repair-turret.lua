@@ -12,7 +12,6 @@ local PREFIX = "duo-stars-repair-turret-"
 
 function repair_turret.create()
   local graphics = DuoStars.graphics
-  local repair_tint = {r = 0.55, g = 1.00, b = 0.60, a = 1}
 
   -- A small roboport drawn as a lattice tower: its single material slot holds
   -- repair packs, and it extends the construction area like a roboport.
@@ -63,13 +62,8 @@ function repair_turret.create()
   repair.corpse = "medium-remnants"  -- not the roboport wreck
   repair.water_reflection = nil
 
-  local beam = table.deepcopy(data.raw.beam["laser-beam"])
-  beam.name = "duo-stars-repair-beam"
-  beam.action = nil
-  graphics.tint_sprites(beam, repair_tint)
-
   data:extend({
-    repair, beam,
+    repair,
     {
       type = "item", name = repair.name, icons = table.deepcopy(repair.icons),
       subgroup = "logistic-network", order = "c[signal]-z[duo-stars-repair]", place_result = repair.name, stack_size = 20,

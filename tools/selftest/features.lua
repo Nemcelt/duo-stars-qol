@@ -145,31 +145,34 @@ function checks.repair_build(report, test)
 end
 
 function checks.repair_after(report, test)
+  local function health(entity) return entity.max_health - remote.call("duo-stars-qol", "repair_missing", entity) end
   -- the six of the walking test were placed without a build event
   local tracked = remote.call("duo-stars-qol", "repair_rescan")
-  report(tracked == 12, "the script tracks every repair turret (" .. tracked .. ")")
-  report(test.damaged.health > 110, string.format("a repair turret repairs a damaged wall (%.0f)", test.damaged.health))
-  report(test.corner.health > 100 and test.outside.health < 101, string.format(
-    "it covers its whole square, 50 tiles around (corner %.0f, outside %.0f)", test.corner.health, test.outside.health))
-  report(test.linked_wall.health > 100 and test.alone_wall.health < 101, string.format(
-    "it uses the packs of the turrets it is linked to (linked %.0f, alone %.0f)", test.linked_wall.health, test.alone_wall.health))
+  report(tracked == 14, "the script tracks every repair turret (" .. tracked .. ")")
+  report(health(test.damaged) > 110, string.format("a repair turret repairs a damaged wall (%.0f)", health(test.damaged)))
+  report(health(test.corner) > 100 and health(test.outside) < 101, string.format(
+    "it covers its whole square, 50 tiles around (corner %.0f, outside %.0f)", health(test.corner), health(test.outside)))
+  report(health(test.linked_wall) > 100 and health(test.alone_wall) < 101, string.format(
+    "it uses the packs of the turrets it is linked to (linked %.0f, alone %.0f)", health(test.linked_wall), health(test.alone_wall)))
 end
 
--- Robots waiting for a repair turret (scripts/repair-robots.lua). Three places,
--- each with a damaged wall in the area of a turret: robots of a roboport with
--- the turret at work (held), with the turret without power (they go), and
--- robots of a character next to the turret at work (they go).
+-- Robots stay in while a repair turret works (scripts/repair-robots.lua). Every
+-- place has a wall damaged in the area of a turret, 45 tiles from the robots:
+-- the turret at work (they stay), without power (they go), at work beside a
+-- character with robots (they stay), and destroyed after the hit (they go).
+local function missing(entity) return remote.call("duo-stars-qol", "repair_missing", entity) end
+
 function checks.robots_build(report, test)
-  local surface = game.create_surface("duo-stars-qol-robots", {width = 1200, height = 200})
+  local surface = game.create_surface("duo-stars-qol-robots", {width = 1600, height = 200})
   surface.generate_with_lab_tiles = true
   local function place(name, position)
     return surface.create_entity{name = name, position = position, force = "player", raise_built = true}
   end
-  for _, x in pairs({-400, 0, 400}) do surface.request_to_generate_chunks({x + 30, 0}, 4) end
+  for _, x in pairs({-600, -200, 200, 600}) do surface.request_to_generate_chunks({x + 30, 0}, 4) end
   surface.force_generate_chunk_requests()
   local lanes = {}
-  for name, x in pairs({working = -400, unpowered = 0, personal = 400}) do
-    local lane = {wall = place("stone-wall", {x + 45, 0}), turret = place("duo-stars-repair-turret-1", {x + 60, 0}), from = x, far = 0, held = 0}
+  for name, x in pairs({working = -600, unpowered = -200, personal = 200, destroyed = 600}) do
+    local lane = {wall = place("stone-wall", {x + 45, 0}), turret = place("duo-stars-repair-turret-1", {x + 60, 0}), from = x, far = 0, out = 0}
     lane.turret.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 10}
     if name ~= "unpowered" then
       place("electric-energy-interface", {x + 60, 10})
@@ -194,37 +197,125 @@ function checks.robots_build(report, test)
     lanes[name] = lane
   end
   test.lanes = lanes
+  -- the same hits on a wall a turret covers and on one far from any
+  test.doomed = {covered = place("stone-wall", {-540, 20}), alone = place("stone-wall", {-400, 90})}
+  test.dead = {}
+  -- a damaged wall taken down by robots: its item keeps the damage
+  test.mined = place("stone-wall", {585, 0})
+  test.mined_into = place("storage-chest", {600, 6})
+  test.mined_turret = place("duo-stars-repair-turret-1", {570, 0})
+  test.mined_turret.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 10}
+  place("electric-energy-interface", {570, 10})
+  place("substation", {570, 5})
 end
 
 --- Damages the walls once the networks are up, then follows the robots.
 function checks.robots_follow(test, tick)
-  for _, lane in pairs(test.lanes) do
+  for name, lane in pairs(test.lanes) do
     if tick == 120 then lane.wall.damage(250, "enemy", "impact") end
-    lane.lowest = math.min(lane.lowest or 1e9, lane.wall.health)
+    if tick == 150 and name == "destroyed" then lane.turret.destroy() end
+    lane.most = math.max(lane.most or 0, missing(lane.wall))
+    if tick == 121 then lane.looks_whole = lane.wall.health == lane.wall.max_health end
     local cell = lane.cell_owner.logistic_cell
     for _, robot in pairs(cell and cell.logistic_network and cell.logistic_network.construction_robots or {}) do
-      lane.far = math.max(lane.far, robot.position.x - lane.from)
-      if robot.disabled_by_script then lane.held = lane.held + 1 end
+      -- the mined wall is west of the last place
+      if robot.position.x > lane.from - 1 then
+        lane.far = math.max(lane.far, robot.position.x - lane.from)
+        lane.out = lane.out + 1
+      end
     end
+  end
+  if tick >= 120 and tick < 180 then
+    for name, wall in pairs(test.doomed) do
+      if wall.valid then wall.damage(150, "enemy", "impact") end
+      if not wall.valid and not test.dead[name] then test.dead[name] = tick end
+    end
+  end
+  if tick == 120 then
+    test.mined.damage(700, "enemy", "impact")
+    test.mined_lost = missing(test.mined)
+    test.mined.order_deconstruction("player")
+  end
+  if not test.mined_health then
+    local stack = test.mined_into.get_inventory(defines.inventory.chest)[1]
+    if stack.valid_for_read then test.mined_health = stack.health end
   end
 end
 
 function checks.robots_after(report, test)
   local on = settings.startup["duo-stars-qol-repair-turret"].value
-  local working, unpowered, personal = test.lanes.working, test.lanes.unpowered, test.lanes.personal
   for name, lane in pairs(test.lanes) do
-    report(lane.lowest < lane.wall.max_health and lane.wall.health == lane.wall.max_health,
-      string.format("the wall is whole again (%s, from %.0f)", name, lane.lowest))
+    report(lane.most > 0 and lane.wall.health == lane.wall.max_health and missing(lane.wall) == 0,
+      string.format("the wall is whole again (%s, from %.0f)", name, lane.wall.max_health - lane.most))
   end
-  report((working.held > 0 and working.far < 12) == on, string.format(
-    "robots of the base wait while a repair turret works (%.0f tiles from the roboport)", working.far))
-  report(unpowered.held == 0 and unpowered.far > 40, string.format("they go when the turret has no power (%.0f tiles)", unpowered.far))
-  report(personal.held == 0 and personal.far > 10, string.format("personal robots go in any case (%.0f tiles)", personal.far))
+  local lanes = test.lanes
+  report((lanes.working.out == 0) == on and lanes.working.looks_whole == on, string.format(
+    "robots of the base stay in while a repair turret works (%.0f tiles)", lanes.working.far))
+  report((lanes.personal.out == 0) == on, string.format("personal robots too (%.0f tiles)", lanes.personal.far))
+  report(lanes.unpowered.far > 40, string.format("they go when the turret has no power (%.0f tiles)", lanes.unpowered.far))
+  report(lanes.destroyed.far > 40, string.format("they go when the turret is destroyed (%.0f tiles)", lanes.destroyed.far))
+  report(test.dead.covered and test.dead.covered == test.dead.alone, string.format(
+    "a covered wall dies at the same hit as another (%s, %s)", tostring(test.dead.covered), tostring(test.dead.alone)))
+  report(test.mined_health and test.mined_health < 1, string.format(
+    "a damaged wall taken down keeps its damage (lost %.0f, item at %.2f)", test.mined_lost or 0, test.mined_health or -1))
   local out = 0
-  for _, name in pairs({"working", "unpowered"}) do
-    out = out + 5 - test.lanes[name].cell_owner.get_item_count("construction-robot")
+  for _, name in pairs({"working", "unpowered", "destroyed"}) do
+    out = out + 5 - lanes[name].cell_owner.get_item_count("construction-robot")
   end
-  report(out == 0 and remote.call("duo-stars-qol", "repair_robots_held") == 0, "every robot is back in its roboport (" .. out .. " out)")
+  report(out == 0, "every robot is back in its roboport (" .. out .. " out)")
+  report(remote.call("duo-stars-qol", "repair_hidden") == 0, "no damage left hidden")
+end
+
+-- The jet of a tier 6 turret (lib/repair-jet.lua), from the wall at its foot to
+-- the corner of its square: it must reach each of them, and fast.
+local JET_AT = {{5, 0}, {20, 0}, {-45, 0}, {0, 80}, {98, 98}}
+
+function checks.jet_build(report, test)
+  local surface = game.create_surface("duo-stars-qol-jet", {width = 400, height = 400})
+  surface.generate_with_lab_tiles = true
+  surface.request_to_generate_chunks({0, 0}, 5)
+  surface.force_generate_chunk_requests()
+  local function place(name, position)
+    return surface.create_entity{name = name, position = position, force = "player", raise_built = true}
+  end
+  local turret = place("duo-stars-repair-turret-6", {0, 0})
+  turret.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 10}
+  place("electric-energy-interface", {0, -10})
+  place("substation", {0, -6})
+  test.jet = {surface = surface, walls = {}}
+  for i, at in ipairs(JET_AT) do test.jet.walls[i] = {wall = place("stone-wall", at)} end
+end
+
+function checks.jet_follow(test, tick)
+  local jet = test.jet
+  if tick == 200 then
+    for _, lane in pairs(jet.walls) do lane.wall.damage(500, "enemy", "impact") end
+  end
+  if tick < 200 or tick > 700 then return end
+  -- one volley a second, all landed before the next: the last one that left
+  local flying = jet.surface.count_entities_filtered{type = "stream"}
+  if flying > 0 and (jet.flying or 0) == 0 then jet.shot = tick end
+  jet.flying, jet.count = flying, math.max(jet.count or 0, flying)
+  for _, lane in pairs(jet.walls) do
+    local position = lane.wall.position
+    if not lane.landed and jet.surface.count_entities_filtered{
+        name = {"duo-stars-repair-splash-small", "duo-stars-repair-splash-large"}, position = position, radius = 2} > 0 then
+      lane.landed, lane.shot = tick, jet.shot
+    end
+  end
+end
+
+function checks.jet_after(report, test)
+  local jet = test.jet
+  -- a target per tier, plus one: the five walls at once. Without the option that
+  -- keeps the robots in, the turret finds them one sweep after the other.
+  report(jet.count == #JET_AT or not settings.startup["duo-stars-qol-repair-turret"].value and jet.count > 1, "one jet per building repaired (" .. tostring(jet.count) .. ")")
+  for i, lane in ipairs(jet.walls) do
+    local at = JET_AT[i]
+    local ticks = lane.landed and lane.shot and lane.landed - lane.shot
+    report(ticks and ticks <= 48, string.format("the jet lands on a wall %d tiles away (after %s ticks)",
+      math.sqrt(at[1] ^ 2 + (at[2] + 3.36) ^ 2), tostring(ticks)))
+  end
 end
 
 -- The turrets of this test the alert is about.

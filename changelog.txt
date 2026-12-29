@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.2
+Date: 2026-12-29
+  Changes:
+    - Robots stay in their roboport while a repair turret does the job, instead of waiting in the air.
+    - Repair turrets shoot a jet of resin instead of a laser beam, with a soft sound of its own.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-12-29
   Changes:
