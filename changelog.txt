@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.1
+Date: 2026-12-29
+  Changes:
+    - Robots of the base no longer cross it to repair what a repair turret is already repairing.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-12-27
   Features:

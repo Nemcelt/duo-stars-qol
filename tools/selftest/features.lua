@@ -147,12 +147,84 @@ end
 function checks.repair_after(report, test)
   -- the six of the walking test were placed without a build event
   local tracked = remote.call("duo-stars-qol", "repair_rescan")
-  report(tracked == 9, "the script tracks every repair turret (" .. tracked .. ")")
+  report(tracked == 12, "the script tracks every repair turret (" .. tracked .. ")")
   report(test.damaged.health > 110, string.format("a repair turret repairs a damaged wall (%.0f)", test.damaged.health))
   report(test.corner.health > 100 and test.outside.health < 101, string.format(
     "it covers its whole square, 50 tiles around (corner %.0f, outside %.0f)", test.corner.health, test.outside.health))
   report(test.linked_wall.health > 100 and test.alone_wall.health < 101, string.format(
     "it uses the packs of the turrets it is linked to (linked %.0f, alone %.0f)", test.linked_wall.health, test.alone_wall.health))
+end
+
+-- Robots waiting for a repair turret (scripts/repair-robots.lua). Three places,
+-- each with a damaged wall in the area of a turret: robots of a roboport with
+-- the turret at work (held), with the turret without power (they go), and
+-- robots of a character next to the turret at work (they go).
+function checks.robots_build(report, test)
+  local surface = game.create_surface("duo-stars-qol-robots", {width = 1200, height = 200})
+  surface.generate_with_lab_tiles = true
+  local function place(name, position)
+    return surface.create_entity{name = name, position = position, force = "player", raise_built = true}
+  end
+  for _, x in pairs({-400, 0, 400}) do surface.request_to_generate_chunks({x + 30, 0}, 4) end
+  surface.force_generate_chunk_requests()
+  local lanes = {}
+  for name, x in pairs({working = -400, unpowered = 0, personal = 400}) do
+    local lane = {wall = place("stone-wall", {x + 45, 0}), turret = place("duo-stars-repair-turret-1", {x + 60, 0}), from = x, far = 0, held = 0}
+    lane.turret.get_inventory(defines.inventory.roboport_material).insert{name = "repair-pack", count = 10}
+    if name ~= "unpowered" then
+      place("electric-energy-interface", {x + 60, 10})
+      place("substation", {x + 60, 5})
+    end
+    if name == "personal" then
+      lane.from = x + 33
+      local character = place("character", {lane.from, 0})
+      local slot = character.get_inventory(defines.inventory.character_armor)[1]
+      slot.set_stack{name = "power-armor"}
+      local grid = slot.grid or slot.create_grid()
+      grid.put{name = "personal-roboport-equipment"}.energy = 3e7
+      character.insert{name = "construction-robot", count = 5}
+      character.insert{name = "repair-pack", count = 5}
+      lane.cell_owner = character
+    else
+      lane.cell_owner = place("roboport", {x, 0})
+      lane.cell_owner.energy = 1e8
+      lane.cell_owner.insert{name = "construction-robot", count = 5}
+      lane.cell_owner.insert{name = "repair-pack", count = 5}
+    end
+    lanes[name] = lane
+  end
+  test.lanes = lanes
+end
+
+--- Damages the walls once the networks are up, then follows the robots.
+function checks.robots_follow(test, tick)
+  for _, lane in pairs(test.lanes) do
+    if tick == 120 then lane.wall.damage(250, "enemy", "impact") end
+    lane.lowest = math.min(lane.lowest or 1e9, lane.wall.health)
+    local cell = lane.cell_owner.logistic_cell
+    for _, robot in pairs(cell and cell.logistic_network and cell.logistic_network.construction_robots or {}) do
+      lane.far = math.max(lane.far, robot.position.x - lane.from)
+      if robot.disabled_by_script then lane.held = lane.held + 1 end
+    end
+  end
+end
+
+function checks.robots_after(report, test)
+  local on = settings.startup["duo-stars-qol-repair-turret"].value
+  local working, unpowered, personal = test.lanes.working, test.lanes.unpowered, test.lanes.personal
+  for name, lane in pairs(test.lanes) do
+    report(lane.lowest < lane.wall.max_health and lane.wall.health == lane.wall.max_health,
+      string.format("the wall is whole again (%s, from %.0f)", name, lane.lowest))
+  end
+  report((working.held > 0 and working.far < 12) == on, string.format(
+    "robots of the base wait while a repair turret works (%.0f tiles from the roboport)", working.far))
+  report(unpowered.held == 0 and unpowered.far > 40, string.format("they go when the turret has no power (%.0f tiles)", unpowered.far))
+  report(personal.held == 0 and personal.far > 10, string.format("personal robots go in any case (%.0f tiles)", personal.far))
+  local out = 0
+  for _, name in pairs({"working", "unpowered"}) do
+    out = out + 5 - test.lanes[name].cell_owner.get_item_count("construction-robot")
+  end
+  report(out == 0 and remote.call("duo-stars-qol", "repair_robots_held") == 0, "every robot is back in its roboport (" .. out .. " out)")
 end
 
 -- The turrets of this test the alert is about.

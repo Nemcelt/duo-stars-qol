@@ -138,6 +138,41 @@ local function repair(turret)
   end
 end
 
+--- A function telling, for this tick, whether a turret able to work covers a
+--- damaged building. It then repairs that building without waiting for its sweep.
+function repair_turret.coverage()
+  local ready, packs = {}, {}
+  local function able(unit_number, turret)
+    if ready[unit_number] ~= nil then return ready[unit_number] end
+    local cell = turret.logistic_cell
+    local network = cell and cell.valid and cell.logistic_network
+    local has_pack = pack_in(turret) ~= nil
+    if not has_pack and network and network.valid then
+      -- asked once per network: without a pack, every roboport is read
+      local id = network.network_id
+      if packs[id] == nil then packs[id] = find_pack(turret, (storage.repair_scans or {})[unit_number] or {}) ~= nil end
+      has_pack = packs[id]
+    end
+    ready[unit_number] = turret.energy > 0 and has_pack
+    return ready[unit_number]
+  end
+  return function(target)
+    local position, surface, force = target.position, target.surface, target.force
+    for unit_number, turret in pairs(storage.repair_turrets or {}) do
+      if turret.valid and turret ~= target and turret.surface == surface and turret.force == force then
+        local radius = turret.logistic_cell and turret.logistic_cell.construction_radius or 50
+        if math.abs(position.x - turret.position.x) <= radius and math.abs(position.y - turret.position.y) <= radius
+           and able(unit_number, turret) then
+          local scan = (storage.repair_scans or {})[unit_number]
+          if scan then scan.found[target.unit_number] = target end
+          return true
+        end
+      end
+    end
+    return false
+  end
+end
+
 local function on_built(event)
   register(event.entity or event.destination)
 end

@@ -2,12 +2,13 @@ local events = require("__duo-stars__.lib.events")
 local adjustable_inserter = require("scripts.adjustable-inserter")
 local merge_chests = require("scripts.merge-chests")
 local repair_turret = require("scripts.repair-turret")
+local repair_robots = require("scripts.repair-robots")
 local inventory_repair = require("scripts.inventory-repair")
 
 local function on(option) return settings.startup["duo-stars-qol-" .. option].value end
 
 -- The repair turret works with its option off too, for those already built.
-local modules = {merge_chests, repair_turret}
+local modules = {merge_chests, repair_turret, repair_robots}
 if on("adjustable-inserters") then
   table.insert(modules, adjustable_inserter)
 else
@@ -35,6 +36,8 @@ remote.add_interface("duo-stars-qol", {
     return table_size(storage.repair_turrets or {})
   end,
   repair_out_of_packs = function() return repair_turret.out_of_packs() end,
+  --- How many robots wait for a repair turret to do their job.
+  repair_robots_held = function() return table_size(storage.held_robots or {}) end,
   --- One repair pass on the main inventory of a character or player: nil when
   --- nothing is left to do, "working" or "repaired".
   inventory_repair_pass = function(owner) return inventory_repair.pass(owner.get_main_inventory()) end,
