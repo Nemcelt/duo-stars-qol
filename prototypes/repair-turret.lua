@@ -28,7 +28,10 @@ function repair_turret.create()
   repair.selection_box = {{-1, -1}, {1, 1}}
   repair.robot_slots_count = 0
   repair.material_slots_count = 1
+  -- Its own tiles, so that logistic robots can bring it packs. Not shown: the
+  -- orange square read as a supply area (owner's report, 2026-12-30).
   repair.logistics_radius = 2
+  repair.draw_logistic_radius_visualization = false
   -- Links to other turrets and roboports up to 50 tiles away, 25 more per tier.
   repair.logistics_connection_distance = 50
   repair.construction_radius = 50  -- as far as the links, so linked turrets leave no gap; 10 more per tier

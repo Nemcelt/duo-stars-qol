@@ -232,6 +232,61 @@ function repair_turret.rescan()
   end
 end
 
+---------------------------------------------------------------- packs under the mouse
+local LABEL_EVERY = 30
+
+local function packs_in(entity)
+  local inventory, count = entity.get_inventory(defines.inventory.roboport_material), 0
+  for i = 1, inventory and #inventory or 0 do
+    local stack = inventory[i]
+    if stack.valid_for_read and stack.type == "repair-tool" then count = count + stack.count end
+  end
+  return count
+end
+
+--- Repair packs the turret can use: its own, and all those of its network
+--- (turrets and roboports, as find_pack; not the chests, it cannot take there).
+function repair_turret.packs(turret)
+  local own = packs_in(turret)
+  local cell = turret.logistic_cell
+  local network = cell and cell.valid and cell.logistic_network
+  if not (network and network.valid) then return own, own end
+  local total = 0
+  for _, other in pairs(network.cells) do
+    local owner = other.owner
+    if owner and owner.valid and owner.type == "roboport" then total = total + packs_in(owner) end
+  end
+  return own, total
+end
+
+local function is_turret(entity)
+  return entity and entity.valid and string.sub(entity.name, 1, #PREFIX) == PREFIX
+end
+
+--- Writes the packs above a turret, for the players of the list only.
+function repair_turret.label(turret, players)
+  local own, total = repair_turret.packs(turret)
+  return rendering.draw_text{
+    text = {"duo-stars-qol.repair-turret-packs", own, total}, use_rich_text = true,
+    color = total > 0 and {1, 1, 1} or {1, 0.35, 0.3}, scale = 1.5, alignment = "center",
+    surface = turret.surface, target = {entity = turret, offset = {0, -4.6}}, players = players,
+  }
+end
+
+--- The label of the turret under the mouse of a player, up to date.
+local function update_label(player)
+  storage.repair_labels = storage.repair_labels or {}
+  local labels = storage.repair_labels
+  local old = labels[player.index]
+  if old and old.valid then old.destroy() end
+  labels[player.index] = is_turret(player.selected) and repair_turret.label(player.selected, {player}) or nil
+end
+
+repair_turret.events[defines.events.on_selected_entity_changed] = function(event)
+  local player = game.get_player(event.player_index)
+  if is_turret(player.selected) or (storage.repair_labels or {})[player.index] then update_label(player) end
+end
+
 ---------------------------------------------------------------- alert
 local ALERT_EVERY = 300   -- an alert fades by itself: it is raised again while it holds
 local ALERT_AFTER = 1800  -- time to fill a turret just built (30 s)
@@ -284,6 +339,12 @@ end
 repair_turret.on_nth_tick = {
   [10] = function(event)
     if event.tick % 3600 == 60 or not storage.repair_turrets then repair_turret.rescan() end
+    if event.tick % LABEL_EVERY == 0 then
+      for index in pairs(storage.repair_labels or {}) do
+        local player = game.get_player(index)
+        if player then update_label(player) else storage.repair_labels[index] = nil end
+      end
+    end
     local turn = event.tick / 10 % 6
     for unit_number, turret in pairs(storage.repair_turrets or {}) do
       if not turret.valid then

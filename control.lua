@@ -36,6 +36,9 @@ remote.add_interface("duo-stars-qol", {
     repair_turret.rescan()
     return table_size(storage.repair_turrets or {})
   end,
+  --- The packs of a turret and of its network, and the label that tells them.
+  repair_packs = function(turret) return repair_turret.packs(turret) end,
+  repair_label = function(turret) return repair_turret.label(turret).valid end,
   repair_out_of_packs = function() return repair_turret.out_of_packs() end,
   --- What a building lost, hidden from the game or not, and how many buildings
   --- have hidden damage.

@@ -149,6 +149,10 @@ function checks.repair_after(report, test)
   -- the six of the walking test were placed without a build event
   local tracked = remote.call("duo-stars-qol", "repair_rescan")
   report(tracked == 14, "the script tracks every repair turret (" .. tracked .. ")")
+  local own, total = remote.call("duo-stars-qol", "repair_packs", test.linked)
+  local _, giver = remote.call("duo-stars-qol", "repair_packs", test.repair)
+  report(own == 0 and total > 0 and total == giver and remote.call("duo-stars-qol", "repair_label", test.linked),
+    "a turret counts the packs of its network (" .. own .. " here, " .. total .. " in all)")
   report(health(test.damaged) > 110, string.format("a repair turret repairs a damaged wall (%.0f)", health(test.damaged)))
   report(health(test.corner) > 100 and health(test.outside) < 101, string.format(
     "it covers its whole square, 50 tiles around (corner %.0f, outside %.0f)", health(test.corner), health(test.outside)))

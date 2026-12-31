@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.3
+Date: 2026-12-31
+  Changes:
+    - Point at a repair turret to see its repair packs and those of its network.
+    - Repair turrets no longer show an orange supply area.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.2
 Date: 2026-12-29
   Changes:
